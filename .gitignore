@@ -1,0 +1,20 @@
+# Entornos virtuales y Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+
+# Node y Frontend
+node_modules/
+dist/
+build/
+.vite/
+*.local
+
+# IDE y Sistema
+.vscode/
+.idea/
+.DS_Store
