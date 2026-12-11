@@ -1,5 +1,7 @@
 import React from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
+import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard' },
@@ -7,18 +9,21 @@ const NAV_ITEMS = [
   { to: '/procesar', label: 'Procesar datos' },
   { to: '/analisis', label: 'Análisis' },
   { to: '/ia', label: 'Inteligencia artificial' },
-  { to: '/informes', label: 'Informes e historial' },
+  { to: '/informes', label: 'Informes' },
 ];
 
 export const DashboardLayout: React.FC = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const currentTitle =
     NAV_ITEMS.find((item) => location.pathname.startsWith(item.to))?.label.toUpperCase() || 'DASHBOARD';
 
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg-canvas)' }}>
+    <div className="dashboard-shell" style={{ display: 'flex', height: '100vh', overflow: 'hidden', backgroundColor: 'var(--bg-canvas)' }}>
       {/* Menú lateral fijo de 264px */}
       <aside
+        className="dashboard-sidebar"
         style={{
           width: '264px',
           backgroundColor: 'var(--bg-nav)',
@@ -42,7 +47,7 @@ export const DashboardLayout: React.FC = () => {
             </div>
           </div>
 
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <nav className="dashboard-nav" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
@@ -65,6 +70,7 @@ export const DashboardLayout: React.FC = () => {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div
+            className="dashboard-content"
             style={{
               backgroundColor: '#1B253E',
               borderRadius: '10px',
@@ -72,16 +78,27 @@ export const DashboardLayout: React.FC = () => {
               fontSize: '12px',
             }}
           >
-            <div style={{ fontSize: '10px', color: '#8390A8', marginBottom: '4px' }}>VENTAS · OCTUBRE 2026</div>
-            <div style={{ fontWeight: 600, color: '#FFFFFF' }}>Datos de ejemplo</div>
-            <div style={{ color: '#94A0B8', fontSize: '11px', marginTop: '2px' }}>CSV + actividad web</div>
+            <div style={{ fontSize: '10px', color: '#8390A8', marginBottom: '4px' }}>ESPACIO DE TRABAJO</div>
+            <div style={{ fontWeight: 600, color: '#FFFFFF' }}>Análisis de datos</div>
+            <div style={{ color: '#94A0B8', fontSize: '11px', marginTop: '2px' }}>Importa un archivo para comenzar</div>
           </div>
 
           <div style={{ padding: '0 12px', display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', color: '#B4BED2' }}>
             <span>Ayuda y soporte</span>
-            <NavLink to="/login" style={{ color: '#B4BED2', textDecoration: 'none' }}>
+            <button
+              type="button"
+              onClick={() => {
+                void logout()
+                  .then(() => {
+                    toast.success('Sesión cerrada.');
+                    navigate('/login', { replace: true });
+                  })
+                  .catch(() => toast.error('No se pudo cerrar la sesión en el servidor.'));
+              }}
+              style={{ color: '#B4BED2', textDecoration: 'none', background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer' }}
+            >
               Cerrar sesión
-            </NavLink>
+            </button>
           </div>
         </div>
       </aside>
@@ -109,11 +126,15 @@ export const DashboardLayout: React.FC = () => {
           }}
         >
           <span>VENTAS Y NEGOCIO / {currentTitle}</span>
-          <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>Laura García · Analista</span>
+          <span style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
+            {user?.name} · {user?.role}
+          </span>
         </header>
 
         <main style={{ flex: 1 }}>
-          <Outlet />
+          <div key={location.pathname} className="page-transition">
+            <Outlet />
+          </div>
         </main>
 
         <footer
@@ -127,8 +148,8 @@ export const DashboardLayout: React.FC = () => {
             borderTop: '1px solid var(--border-subtle)',
           }}
         >
-          <span>Datos ilustrativos · importes en EUR · zona horaria Madrid</span>
-          <span>Última actualización: 02 nov 2026, 09:41</span>
+          <span>DataVision · Análisis basado en tus datos</span>
+          <span>Importa un conjunto para actualizar tus indicadores.</span>
         </footer>
       </div>
     </div>

@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { AuthLayout } from '../layouts/AuthLayout';
+import { toast } from 'react-toastify';
 
 export const RecoverPage: React.FC = () => {
-  const [sent, setSent] = useState(false);
-
   return (
     <AuthLayout>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '24px' }}>
@@ -14,23 +13,8 @@ export const RecoverPage: React.FC = () => {
 
       <h2 style={{ fontSize: '32px', fontWeight: 700, marginBottom: '8px' }}>Recupera tu acceso.</h2>
       <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '24px' }}>
-        Te enviaremos un enlace para crear una nueva contraseña.
+        La recuperación estará disponible cuando se configure el envío seguro de correo.
       </p>
-
-      <div className="dv-field" style={{ marginBottom: '20px' }}>
-        <label className="dv-label">Correo electrónico</label>
-        <input className="dv-input" type="email" placeholder="laura@empresa.com" />
-        <span className="dv-help">Utiliza tu correo de trabajo.</span>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setSent(true)}
-        className="dv-btn dv-btn-primary"
-        style={{ width: '100%', marginBottom: '16px' }}
-      >
-        {sent ? 'Enlace enviado ✓' : 'Enviar enlace de recuperación'}
-      </button>
 
       <div
         style={{
@@ -43,13 +27,23 @@ export const RecoverPage: React.FC = () => {
           marginBottom: '16px',
         }}
       >
-        <strong style={{ display: 'block', marginBottom: '4px' }}>¿No recibes el enlace?</strong>
-        Revisa tu carpeta de spam. Si el correo está registrado, recibirás las instrucciones en unos minutos.
+        <strong style={{ display: 'block', marginBottom: '4px' }}>Recuperación temporalmente desactivada</strong>
+        No se enviará ningún enlace hasta configurar y verificar el servicio de correo. Contacta con soporte para recuperar tu cuenta.
       </div>
 
-      <Link to="/login" className="dv-btn dv-btn-subtle" style={{ width: '100%', textDecoration: 'none' }}>
-        Volver al inicio de sesión
-      </Link>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <a
+          href="mailto:soporte@panel.es?subject=Recuperaci%C3%B3n%20de%20acceso"
+          className="dv-btn dv-btn-secondary"
+          style={{ width: '100%', textDecoration: 'none' }}
+          onClick={() => toast.info('Abriendo tu aplicación de correo para contactar con soporte.')}
+        >
+          Contactar con soporte
+        </a>
+        <Link to="/login" className="dv-btn dv-btn-subtle" style={{ width: '100%', textDecoration: 'none' }}>
+          Volver al inicio de sesión
+        </Link>
+      </div>
     </AuthLayout>
   );
 };

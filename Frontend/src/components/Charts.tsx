@@ -29,6 +29,7 @@ export const RevenueBarChart: React.FC<RevenueBarChartProps> = ({ data, dark = f
               borderRadius: '6px 6px 2px 2px',
               background: dark ? '#7A68EB' : 'var(--color-primary)',
             }}
+            className="revenue-bar"
             title={`${point.month}: ${point.value.toLocaleString('es-ES')} €`}
           />
           <span style={{ fontSize: '11px', color: dark ? '#94A0B8' : 'var(--text-secondary)' }}>

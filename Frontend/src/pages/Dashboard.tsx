@@ -1,35 +1,47 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KpiCard } from '../components/KpiCard';
 import { RevenueBarChart } from '../components/Charts';
-
-const MONTHLY_REVENUE = [
-  { month: 'May', value: 88000 },
-  { month: 'Jun', value: 95000 },
-  { month: 'Jul', value: 91000 },
-  { month: 'Ago', value: 108000 },
-  { month: 'Sep', value: 113870 },
-  { month: 'Oct', value: 128450 },
-];
+import { dataService, type DashboardData } from '../services/api';
+import { notifyError } from '../services/notifications';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    dataService.getDashboard()
+      .then(({ data }) => setDashboard(data))
+      .catch((requestError: unknown) => {
+        setError(notifyError(requestError, 'No se pudo cargar el panel.'));
+      });
+  }, []);
+
+  if (!dashboard) {
+    return (
+      <div className="dv-card" style={{ maxWidth: '640px', margin: '48px auto', textAlign: 'center' }}>
+        <h1 style={{ fontSize: '28px', fontWeight: 700 }}>Tu negocio, de un vistazo</h1>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: '12px 0 20px' }}>
+          {error || 'Cargando indicadores de tu conjunto de datos...'}
+        </p>
+        {error && <button className="dv-btn dv-btn-primary" onClick={() => navigate('/importar')}>Importar datos</button>}
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div>
         <h1 style={{ fontSize: '28px', fontWeight: 700 }}>Tu negocio, de un vistazo</h1>
         <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '4px' }}>
-          Octubre 2026 · el pulso comercial de tu empresa.
+          {dashboard.period} · {dashboard.dataset_name} · el pulso comercial de tu empresa.
         </p>
       </div>
 
       {/* Barra de filtros y acciones */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button className="dv-btn dv-btn-secondary">01–31 oct 2026</button>
-          <button className="dv-btn dv-btn-secondary">Todos los canales</button>
-        </div>
+        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Indicadores calculados a partir de tus datos importados.</span>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button className="dv-btn dv-btn-secondary" onClick={() => navigate('/importar')}>
             Importar datos
@@ -42,9 +54,9 @@ export const DashboardPage: React.FC = () => {
 
       {/* KPIs principales */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-        <KpiCard label="Ingresos totales" value="128.450 €" delta="12,8 %" trend="up" comparison="vs. septiembre" />
-        <KpiCard label="Clientes únicos" value="842" delta="6,4 %" trend="up" comparison="vs. septiembre" />
-        <KpiCard label="Conversión web" value="3,8 %" delta="0,4 pp" trend="up" comparison="vs. septiembre" />
+        <KpiCard label="Ingresos totales" value={dashboard?.total_revenue ?? '—'} delta={dashboard?.revenue_delta ?? '—'} trend="up" comparison="vs. periodo anterior" />
+        <KpiCard label="Clientes únicos" value={dashboard?.unique_clients.toLocaleString() ?? '—'} delta={dashboard?.clients_delta ?? '—'} trend="up" comparison="vs. periodo anterior" />
+        <KpiCard label="Conversión web" value={dashboard?.web_conversion ?? '—'} delta={dashboard?.conversion_delta ?? '—'} trend="up" comparison="vs. periodo anterior" />
       </div>
 
       {/* Gráfica principal y canales */}
@@ -54,12 +66,12 @@ export const DashboardPage: React.FC = () => {
             <div>
               <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Ingresos en crecimiento</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                La facturación sube un 12,8 % respecto a septiembre.
+                La facturación sube un {dashboard?.revenue_delta ?? '—'} respecto al periodo anterior.
               </p>
             </div>
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Últimos 6 meses</span>
           </div>
-          <RevenueBarChart data={MONTHLY_REVENUE} />
+          <RevenueBarChart data={dashboard?.monthly_series ?? []} />
         </div>
 
         <div className="dv-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -69,42 +81,40 @@ export const DashboardPage: React.FC = () => {
               Participación en los ingresos
             </p>
 
-            {[
-              { name: 'Online', amount: '74.200 €', pct: '57.8%', color: '#5B4CE6' },
-              { name: 'Tiendas', amount: '38.500 €', pct: '30%', color: '#119DA4' },
-              { name: 'Compañeros', amount: '15.750 €', pct: '12.2%', color: '#2E86DE' },
-            ].map((ch) => (
+            {(dashboard?.channels ?? []).map((ch) => (
               <div key={ch.name} style={{ marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
                   <span style={{ fontWeight: 500 }}>{ch.name}</span>
                   <span style={{ fontWeight: 600 }}>{ch.amount}</span>
                 </div>
                 <div style={{ height: '6px', backgroundColor: 'var(--bg-surface-soft)', borderRadius: '4px' }}>
-                  <div style={{ width: ch.pct, height: '100%', backgroundColor: ch.color, borderRadius: '4px' }} />
+                  <div style={{ width: `${ch.percent}%`, height: '100%', backgroundColor: ch.color, borderRadius: '4px' }} />
                 </div>
               </div>
             ))}
           </div>
-          <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Online aporta el 57,8 % del total.</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+            {dashboard?.channels[0] ? `${dashboard.channels[0].name} aporta el ${dashboard.channels[0].percent}% del total.` : 'No hay desglose por canal disponible.'}
+          </span>
         </div>
       </div>
 
       {/* Fila inferior: Lo más destacado + Banner IA */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '16px' }}>
         <div className="dv-card">
-          <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '16px' }}>Lo más destacado de octubre</h3>
+          <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '16px' }}>Lo más destacado de {dashboard?.period ?? 'tu conjunto'}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '14px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Pedidos completados</span>
-              <strong>1.016</strong>
+              <span style={{ color: 'var(--text-secondary)' }}>Filas analizadas</span>
+              <strong>{dashboard?.rows_count.toLocaleString() ?? '—'}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Ticket medio</span>
-              <strong>126,43 €</strong>
+              <span style={{ color: 'var(--text-secondary)' }}>Duplicados</span>
+              <strong>{dashboard?.duplicates.toLocaleString() ?? '—'}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Sesiones web → compras online</span>
-              <strong>15.447 → 587</strong>
+              <span style={{ color: 'var(--text-secondary)' }}>Valores vacíos</span>
+              <strong>{dashboard?.nulls_total.toLocaleString() ?? '—'}</strong>
             </div>
           </div>
         </div>
@@ -122,7 +132,7 @@ export const DashboardPage: React.FC = () => {
           <div>
             <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>¿Qué explica el crecimiento?</h3>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Explora el efecto de cada canal y recibe recomendaciones para noviembre.
+              Explora tus indicadores y recibe recomendaciones a partir de los datos importados.
             </p>
           </div>
           <button className="dv-btn dv-btn-primary" style={{ width: '100%', marginTop: '16px' }} onClick={() => navigate('/ia')}>

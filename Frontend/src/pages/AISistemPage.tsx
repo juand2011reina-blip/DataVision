@@ -1,8 +1,87 @@
-// frontend/src/pages/AIAssistantPage.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
+import { dataService, type AIAnswer, type DatasetPreview } from '../services/api';
+import { notifyError } from '../services/notifications';
+import { toast } from 'react-toastify';
 
 export const AIAssistantPage: React.FC = () => {
-  const [question, setQuestion] = useState('¿Cómo mejorar la conversión web?');
+  const [question, setQuestion] = useState('');
+  const [conversationId, setConversationId] = useState<string>();
+  const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; text: string }[]>([]);
+  const [dataset, setDataset] = useState<DatasetPreview | null>(null);
+  const [answer, setAnswer] = useState<AIAnswer | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [typingMessage, setTypingMessage] = useState<{ index: number; text: string } | null>(null);
+  const [typedCharacters, setTypedCharacters] = useState(0);
+  const chatHistoryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!typingMessage) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTypedCharacters(typingMessage.text.length);
+      setTypingMessage(null);
+      return;
+    }
+
+    let visibleCharacters = 0;
+    const intervalId = window.setInterval(() => {
+      visibleCharacters = Math.min(visibleCharacters + 2, typingMessage.text.length);
+      setTypedCharacters(visibleCharacters);
+      if (visibleCharacters === typingMessage.text.length) {
+        window.clearInterval(intervalId);
+        setTypingMessage(null);
+      }
+    }, 18);
+
+    return () => window.clearInterval(intervalId);
+  }, [typingMessage]);
+
+  useEffect(() => {
+    const chatHistory = chatHistoryRef.current;
+    if (chatHistory) chatHistory.scrollTop = chatHistory.scrollHeight;
+  }, [messages, typedCharacters, loading]);
+
+  useEffect(() => {
+    dataService.getLatestDataset()
+      .then(({ data }) => setDataset(data))
+      .catch((requestError: unknown) => {
+        if (axios.isAxiosError(requestError) && requestError.response?.status === 404) {
+          setError('Importa primero un conjunto de datos para iniciar un análisis.');
+          return;
+        }
+        setError(notifyError(requestError, 'No se pudo cargar el conjunto de datos.'));
+      });
+  }, []);
+
+  const handleAsk = async () => {
+    if (!dataset || !question.trim()) {
+      const message = dataset ? 'Escribe una pregunta antes de enviarla.' : 'Importa primero un conjunto de datos.';
+      setError(message);
+      toast.warning(message);
+      return;
+    }
+    const sentQuestion = question.trim();
+    setLoading(true);
+    setError('');
+    setQuestion('');
+    setMessages((current) => [...current, { role: 'user', text: sentQuestion }]);
+    try {
+      const { data } = await dataService.askAI(dataset.dataset_id, sentQuestion, conversationId);
+      setAnswer(data);
+      setConversationId(data.conversation_id);
+      const assistantText = data.assistant_message || data.summary;
+      const assistantIndex = messages.length + 1;
+      setMessages((current) => [...current, { role: 'assistant', text: assistantText }]);
+      setTypedCharacters(0);
+      setTypingMessage({ index: assistantIndex, text: assistantText });
+      toast.success('Análisis completado.');
+    } catch (requestError) {
+      setError(notifyError(requestError, 'No se pudo analizar la pregunta.'));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -13,10 +92,18 @@ export const AIAssistantPage: React.FC = () => {
             Pregunta, interpreta resultados y anticipa tu próximo mes.
           </p>
           <div style={{ fontSize: '12px', marginTop: '8px' }}>
-            <strong>Conjunto activo: Ventas · octubre 2026 / versión limpia v2</strong>
+            <strong>{dataset ? `Conjunto activo: ${dataset.dataset_name}${dataset.status === 'cleaned' ? ' / versión limpia' : ''}` : 'Cargando conjunto activo...'}</strong>
           </div>
         </div>
-        <button className="dv-btn dv-btn-secondary">Nueva conversación</button>
+        <button className="dv-btn dv-btn-secondary" disabled={loading} onClick={() => {
+          setAnswer(null);
+          setConversationId(undefined);
+          setMessages([]);
+          setQuestion('');
+          setTypingMessage(null);
+          setTypedCharacters(0);
+          setError('');
+        }}>Nueva conversación</button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '16px' }}>
@@ -24,83 +111,118 @@ export const AIAssistantPage: React.FC = () => {
         <div className="dv-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Asistente comercial</h3>
-            <span style={{ color: 'var(--color-success)', fontSize: '12px', fontWeight: 600 }}>Contexto preparado</span>
-          </div>
-
-          <div style={{ backgroundColor: 'var(--color-primary-soft)', padding: '14px 16px', borderRadius: '10px' }}>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--color-primary)', marginBottom: '4px' }}>TÚ</div>
-            <div style={{ fontSize: '14px', fontWeight: 500 }}>¿Por qué han aumentado los ingresos en octubre?</div>
+            <span style={{ color: dataset ? 'var(--color-success)' : 'var(--text-secondary)', fontSize: '12px', fontWeight: 600 }}>
+              {dataset ? 'Contexto preparado' : 'Importa datos para empezar'}
+            </span>
           </div>
 
           <div>
             <h4 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
-              El canal online explica la mayor parte del crecimiento.
+              {answer?.headline ?? 'Pregunta sobre los datos de tu conjunto.'}
             </h4>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: '16px' }}>
-              Los ingresos pasan de 113.870 € a 128.450 €: un aumento de 14.580 € (+12,8 %) respecto a septiembre.
+              {answer?.summary ?? 'El análisis utilizará el conjunto de datos importado.'}
             </p>
 
-            {[
-              { n: '01', t: 'Online aporta el 83,7 % del crecimiento', d: 'Genera 12.200 € adicionales, frente a 1.500 € de tiendas y 880 € de partners.' },
-              { n: '02', t: 'Hay una oportunidad en el checkout', d: 'De 1.240 carritos iniciados, 587 completan la compra. La tasa de abandono es del 52,7 %.' },
-              { n: '03', t: 'Qué haría a continuación', d: 'Revisar los pasos de pago y probar una campaña de recuperación de carritos con un grupo de control.' },
-            ].map((item) => (
-              <div key={item.n} style={{ marginBottom: '12px', fontSize: '13px' }}>
-                <strong style={{ color: 'var(--color-primary)', marginRight: '6px' }}>{item.n}</strong>
-                <strong>{item.t}</strong>
-                <p style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>{item.d}</p>
+            {(answer?.points ?? []).map((item) => (
+              <div key={item.num} style={{ marginBottom: '12px', fontSize: '13px' }}>
+                <strong style={{ color: 'var(--color-primary)', marginRight: '6px' }}>{item.num}</strong>
+                <strong>{item.title}</strong>
+                <p style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>{item.desc}</p>
               </div>
             ))}
           </div>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button className="dv-btn dv-btn-secondary">Comparar canales</button>
-            <button className="dv-btn dv-btn-secondary">Explicar conversión</button>
+          <div
+            ref={chatHistoryRef}
+            className="ai-chat-history"
+            aria-label="Conversación con el asistente"
+            aria-live="off"
+          >
+            {messages.length === 0 && !loading && (
+              <p style={{ color: 'var(--text-secondary)', fontSize: '13px' }}>
+                La conversación aparecerá aquí.
+              </p>
+            )}
+            {messages.map((message, index) => {
+              const isTyping = typingMessage?.index === index;
+              const visibleText = isTyping
+                ? typingMessage.text.slice(0, typedCharacters)
+                : message.text;
+
+              return (
+                <div
+                  key={`${message.role}-${index}`}
+                  className={`ai-chat-message ${message.role === 'user' ? 'ai-chat-message-user' : 'ai-chat-message-assistant'}`}
+                >
+                  <strong>{message.role === 'user' ? 'Tú' : 'IA'}</strong>
+                  <p className={isTyping ? 'ai-typing-cursor' : undefined}>{visibleText}</p>
+                </div>
+              );
+            })}
+            {loading && (
+              <div className="ai-chat-message ai-chat-message-assistant" role="status">
+                <strong>IA</strong>
+                <p>Analizando tu consulta...</p>
+              </div>
+            )}
           </div>
 
+          {error && <p role="alert" style={{ color: 'var(--color-error)' }}>{error}</p>}
           <div className="dv-field">
             <label className="dv-label">Tu siguiente pregunta</label>
-            <input className="dv-input" value={question} onChange={(e) => setQuestion(e.target.value)} />
+            <input className="dv-input" placeholder="Escribe tu pregunta..." value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(event) => {
+              if (event.key === 'Enter' && !loading) void handleAsk();
+            }} />
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Revisa las conclusiones antes de compartirlas.</span>
-            <button className="dv-btn dv-btn-primary">Enviar consulta</button>
+            <button className="dv-btn dv-btn-primary" onClick={() => void handleAsk()} disabled={loading || !dataset}>
+              {loading ? 'Analizando...' : 'Enviar consulta'}
+            </button>
           </div>
         </div>
 
         {/* Columna derecha: Previsión y Priorización */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div className="dv-card">
-            <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>Previsión de noviembre</h3>
-            <div className="kpi-value" style={{ fontSize: '32px', fontWeight: 700 }}>142.600 €</div>
-            <div style={{ color: 'var(--color-primary)', fontSize: '12px', fontWeight: 600, marginTop: '4px' }}>
-              +11,0 % frente a octubre
-            </div>
+            <h3 style={{ fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
+              {answer?.forecast ? `Previsión de ${answer.forecast.month}` : 'Previsión de ingresos'}
+            </h3>
+            {answer?.forecast ? <>
+              <div className="kpi-value" style={{ fontSize: '32px', fontWeight: 700 }}>{answer.forecast.amount}</div>
+              <div style={{ color: 'var(--color-primary)', fontSize: '12px', fontWeight: 600, marginTop: '4px' }}>
+                {answer.forecast.delta}
+              </div>
 
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', height: '100px', margin: '18px 0' }}>
-              <div style={{ flex: 1, height: '72%', backgroundColor: '#119DA4', borderRadius: '6px' }} />
-              <div style={{ flex: 1, height: '84%', backgroundColor: '#7A68EB', borderRadius: '6px' }} />
-              <div style={{ flex: 1, height: '100%', backgroundColor: '#5B4CE6', borderRadius: '6px' }} />
-            </div>
-
-            <div style={{ fontSize: '12px' }}>
-              <div style={{ color: 'var(--text-secondary)' }}>Intervalo ilustrativo del 90 %:</div>
-              <strong>131.000 € – 154.000 €</strong>
-            </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', margin: '18px 0' }}>
+                <div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>Límite inferior</div>
+                  <strong style={{ fontSize: '12px' }}>{answer.forecast.interval.split(' – ')[0]}</strong>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>Estimación</div>
+                  <strong style={{ fontSize: '12px' }}>{answer.forecast.amount}</strong>
+                </div>
+                <div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>Límite superior</div>
+                  <strong style={{ fontSize: '12px' }}>{answer.forecast.interval.split(' – ')[1]}</strong>
+                </div>
+              </div>
+            </> : <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+              La previsión aparece al consultar un conjunto con columnas de fecha e importe y al menos dos meses de datos.
+            </p>}
           </div>
 
           <div className="dv-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Prioriza estas acciones</h3>
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)' }}>ALTA · Conversión web</div>
-              <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Investiga fricción en el pago antes de invertir más en captación.</p>
-            </div>
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)' }}>MEDIA · Mix de canales</div>
-              <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Compara el coste de adquisición online con el de tiendas y partners.</p>
-            </div>
-            <button className="dv-btn dv-btn-secondary" style={{ width: '100%' }}>Añadir a un informe</button>
+            <h3 style={{ fontSize: '18px', fontWeight: 700 }}>Puntos para revisar</h3>
+            {answer?.points.slice(0, 2).map((point) => (
+              <div key={point.num}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary)' }}>DATO {point.num}</div>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>{point.title}</p>
+              </div>
+            )) ?? <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Envía una consulta para ver información del conjunto.</p>}
           </div>
         </div>
       </div>

@@ -6,6 +6,9 @@ __pycache__/
 venv/
 env/
 .env
+Backend/datavision.sqlite3
+Backend/datavision.sqlite3-shm
+Backend/datavision.sqlite3-wal
 
 # Node y Frontend
 node_modules/

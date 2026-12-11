@@ -12,9 +12,10 @@ const AUTH_SERIES = [
 
 export const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: '44% 56%', minHeight: '100vh' }}>
+    <div className="auth-layout" style={{ display: 'grid', gridTemplateColumns: '44% 56%', minHeight: '100vh' }}>
       {/* Panel izquierdo oscuro (#141C30) */}
       <aside
+        className="auth-panel"
         style={{
           backgroundColor: 'var(--bg-nav)',
           color: 'var(--text-inverse)',
@@ -70,6 +71,7 @@ export const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }
 
       {/* Panel derecho blanco (#FFFFFF) */}
       <main
+        className="auth-form-panel"
         style={{
           backgroundColor: 'var(--bg-surface)',
           padding: '40px 64px',
