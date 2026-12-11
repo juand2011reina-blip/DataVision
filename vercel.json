@@ -3,11 +3,11 @@
   "services": {
     "backend": {
       "root": "Backend",
-      "framework": "fastapi"
+      "framework": "react+fastapi"
     },
     "frontend": {
       "root": "Frontend",
-      "framework": "vite"
+      "framework": "react+vite"
     }
   },
   "rewrites": []
